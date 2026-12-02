@@ -67,21 +67,42 @@ module.exports = async (req, res) => {
       (req.headers.origin && new URL(req.headers.origin, 'https://invalid.invalid').host !== req.headers.host)) {
     return res.status(403).json({ error: 'Origem não autorizada.' });
   }
-  if (!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type'] || '')) {
+  const contentType = req.headers['content-type'] || '';
+  const nativeForm = /^application\/x-www-form-urlencoded(?:\s*;|$)/i.test(contentType);
+  let requestId;
+  let request = req.body || {};
+  if (nativeForm) {
+    const encoded = typeof req.body === 'string' ? new URLSearchParams(req.body).get('marketingPayload') : request.marketingPayload;
+    try {
+      if (typeof encoded !== 'string' || encoded.length > 4000) throw new Error();
+      const envelope = JSON.parse(encoded);
+      if (!/^[0-9a-f-]{36}$/i.test(envelope.requestId)) throw new Error();
+      requestId = envelope.requestId;
+      request = { action: 'marketing', data: envelope.data };
+    } catch {
+      return res.status(400).end('Formulário inválido.');
+    }
+  } else if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
     return res.status(415).json({ error: 'Use JSON.' });
   }
-  const { action, data } = req.body || {};
+  const reply = (status, result) => {
+    if (!nativeForm) return res.status(status).json(result);
+    const message = JSON.stringify({ requestId, saved: result.saved === true, error: result.error }).replace(/</g, '\\u003c');
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.status(status).end('<!doctype html><meta charset="utf-8"><script>parent.postMessage(' + message + ',location.origin)</script>');
+  };
+  const { action, data } = request;
   const route = routes.get(action);
   if (!route || !data || typeof data !== 'object' || Array.isArray(data)) {
-    return res.status(400).json({ error: 'Solicitação inválida.' });
+    return reply(400, { error: 'Solicitação inválida.' });
   }
   let upstreamData = data;
   if (action === 'marketing') {
     try { upstreamData = marketingLead(data); }
-    catch (error) { return res.status(400).json({ error: error.message }); }
+    catch (error) { return reply(400, { error: error.message }); }
   }
   const body = JSON.stringify(upstreamData);
-  if (Buffer.byteLength(body) > 48_000) return res.status(413).json({ error: 'Solicitação grande demais.' });
+  if (Buffer.byteLength(body) > 48_000) return reply(413, { error: 'Solicitação grande demais.' });
   try {
     const upstream = await fetch(worker + route, {
       method: 'POST',
@@ -91,9 +112,9 @@ module.exports = async (req, res) => {
       body,
     });
     const result = await upstream.json();
-    if (action === 'marketing' && result.saved) return res.status(upstream.status).json({ saved: true });
-    return res.status(upstream.status).json(result);
+    if (action === 'marketing' && result.saved) return reply(upstream.status, { saved: true });
+    return reply(upstream.status, result);
   } catch {
-    return res.status(502).json({ error: 'O serviço de demonstração está indisponível. Tente novamente.' });
+    return reply(502, { error: 'O serviço de demonstração está indisponível. Tente novamente.' });
   }
 };

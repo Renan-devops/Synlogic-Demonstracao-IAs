@@ -185,6 +185,49 @@ channels.forEach(input => input.addEventListener('change', () => {
 }));
 back.addEventListener('click', () => { if (!sending) goTo(current - 1); });
 
+function submitMarketing(data) {
+  if (location.protocol === 'file:') {
+    return Promise.reject(new Error('Abra a página publicada para enviar suas respostas ao painel.'));
+  }
+  return new Promise((resolve, reject) => {
+    const requestId = crypto.randomUUID();
+    const frame = document.createElement('iframe');
+    frame.name = 'marketing-' + requestId;
+    frame.title = 'Confirmação de envio';
+    frame.hidden = true;
+    const submission = document.createElement('form');
+    submission.method = 'POST';
+    submission.action = '/api/demo';
+    submission.target = frame.name;
+    submission.hidden = true;
+    const payload = document.createElement('input');
+    payload.type = 'hidden';
+    payload.name = 'marketingPayload';
+    payload.value = JSON.stringify({ requestId, data });
+    submission.append(payload);
+    document.body.append(frame, submission);
+
+    const finish = () => {
+      clearTimeout(timer);
+      window.removeEventListener('message', receive);
+      frame.remove();
+      submission.remove();
+    };
+    const receive = event => {
+      if (event.origin !== location.origin || event.source !== frame.contentWindow || event.data?.requestId !== requestId) return;
+      finish();
+      if (event.data.saved) resolve();
+      else reject(new Error(event.data.error || 'O servidor não confirmou o cadastro.'));
+    };
+    const timer = setTimeout(() => {
+      finish();
+      reject(new Error('Não recebemos a confirmação. Confira se o cadastro chegou antes de reenviar.'));
+    }, 35_000);
+    window.addEventListener('message', receive);
+    submission.submit();
+  });
+}
+
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (sending) return;
@@ -216,13 +259,7 @@ form.addEventListener('submit', async event => {
   next.disabled = back.disabled = true;
   next.textContent = 'Enviando…';
   try {
-    const response = await fetch('/api/demo', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'marketing', data }),
-    });
-    const result = await response.json().catch(() => null);
-    if (!response.ok || !result?.saved) throw new Error(result?.error || 'O servidor não confirmou o cadastro.');
+    await submitMarketing(data);
     form.reset();
     form.hidden = true;
     const success = document.querySelector('#success');
