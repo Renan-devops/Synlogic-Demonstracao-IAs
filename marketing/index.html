@@ -61,7 +61,11 @@ body{background:radial-gradient(ellipse at 15% 14%,#193954 0,transparent 47%),ra
 button:not(.back){border-color:transparent;color:#172031}
 button.back{background:#142b3c;border-color:#456075;color:#e5eaf0}
 select{appearance:auto;padding-right:.8rem}
-@media(max-width:740px){.page{grid-template-columns:1fr;gap:1.65rem}.intro h1{font-size:clamp(2.4rem,9vw,3.65rem)}.intro>p:last-child{margin-top:.8rem}}
+.marketing-details{margin-top:1rem}
+.marketing-details summary{cursor:pointer;color:var(--gold)}
+.field-error{color:#ffd0cf;margin:.4rem 0}
+[aria-invalid="true"]{border-color:#ffd0cf!important}
+@media(max-width:740px){.site-header{padding-block:.85rem}.page{grid-template-columns:1fr;gap:1.1rem;padding-block:1.25rem}.intro h1{font-size:clamp(2rem,8.5vw,3.65rem)}.intro>p:last-child{margin-top:.65rem}}
 </style>
 </head>
 <body>
@@ -69,7 +73,7 @@ select{appearance:auto;padding-right:.8rem}
 <main class="page">
   <section class="intro" aria-labelledby="title">
     <h1 id="title">Onde você quer que sua marca <strong>apareça mais?</strong></h1>
-    <p>Conte o que sua empresa faz, quem quer alcançar e o que deseja melhorar na divulgação. A Synlogic vai usar suas respostas para entender o seu momento e entrar em contato.</p>
+    <p>Conte quem você quer alcançar e onde divulga sua empresa. A Synlogic vai conversar com você pelo WhatsApp sobre formas de melhorar sua divulgação.</p>
   </section>
   <section class="card" aria-label="Formulário de Marketing">
     <form id="marketing-form" novalidate>
@@ -114,10 +118,13 @@ select{appearance:auto;padding-right:.8rem}
           <label class="choice"><input type="checkbox" name="channel" value="Indicação"> Indicação</label>
           <label class="choice"><input type="checkbox" name="channel" value="Ainda não divulgo"> Ainda não divulgo</label>
         </fieldset>
-        <label for="profile">Link do perfil ou do site <span class="optional">opcional</span></label>
-        <input id="profile" name="profile" type="url" inputmode="url" maxlength="120" placeholder="https://">
+        <details class="marketing-details">
+        <summary>Adicionar detalhes (opcional)</summary>
+        <label for="profile">Link do perfil ou do site</label>
+        <input id="profile" name="profile" type="text" inputmode="url" maxlength="120" placeholder="www.exemplo.com">
         <label for="result">O que seria um bom resultado? <span class="optional">opcional</span></label>
         <textarea id="result" name="result" rows="2" maxlength="125" placeholder="Ex.: receber mais pedidos de orçamento pelo Instagram"></textarea>
+        </details>
       </section>
       <section class="step" hidden>
         <h2 tabindex="-1">Como podemos falar com você?</h2>
@@ -129,6 +136,7 @@ select{appearance:auto;padding-right:.8rem}
         <a class="privacy" href="https://synlogic-experimente-nossas-ias.vercel.app/privacidade" target="_blank" rel="noopener noreferrer">Política de Privacidade</a>
       </section>
       <p id="form-error" class="error" role="alert" hidden></p>
+      <p id="form-status" role="status" hidden></p>
       <div class="actions"><button type="button" class="back" id="back" hidden>Voltar</button><button id="next" type="submit">Continuar</button></div>
     </form>
     <section id="success" class="success" hidden>
@@ -149,6 +157,60 @@ const objectives = Array.from(form.querySelectorAll('[name="objective"]'));
 const channels = Array.from(form.querySelectorAll('[name="channel"]'));
 let current = 0;
 let sending = false;
+let submission;
+let fieldError;
+const status = document.querySelector('#form-status');
+
+function normalizePhone(value) {
+  if (!/^\+?[\d\s().-]+$/.test(value)) return '';
+  const digits = value.replace(/\D/g, '');
+  const national = digits.length >= 12 && digits.startsWith('55') ? digits.slice(2) : digits;
+  return /^[1-9][1-9](?:9\d{8}|[2-5]\d{7})$/.test(national) ? '+55' + national : '';
+}
+
+function normalizeProfile(value) {
+  if (!/^[a-z][a-z\d+.-]*:/i.test(value)) value = 'https://' + value;
+  try {
+    const url = new URL(value);
+    return ['https:', 'http:'].includes(url.protocol) && url.hostname.includes('.') &&
+      !url.username && !url.password && value.length <= 120 && !/\s/.test(value) ? value : '';
+  } catch {
+    return '';
+  }
+}
+
+function clearFieldError() {
+  if (!fieldError) return;
+  const { control, message, description } = fieldError;
+  control.removeAttribute('aria-invalid');
+  if (description) control.setAttribute('aria-describedby', description);
+  else control.removeAttribute('aria-describedby');
+  message.remove();
+  fieldError = undefined;
+}
+
+function showFieldError(control, text) {
+  clearFieldError();
+  const index = steps.indexOf(control.closest('.step'));
+  if (index !== current) goTo(index);
+  const details = control.closest('details');
+  if (details) details.open = true;
+  const message = document.createElement('p');
+  message.className = 'field-error';
+  message.id = 'field-error';
+  message.textContent = text;
+  const description = control.getAttribute('aria-describedby');
+  control.setAttribute('aria-invalid', 'true');
+  control.setAttribute('aria-describedby', [description, message.id].filter(Boolean).join(' '));
+  (control.closest('fieldset') || control.closest('.choice') || control).after(message);
+  fieldError = { control, message, description };
+  control.focus();
+}
+
+form.addEventListener('input', event => {
+  if (event.target === fieldError?.control ||
+      (fieldError && event.target.name === fieldError.control.name)) clearFieldError();
+});
 
 function showError(message) {
   error.textContent = message;
@@ -156,6 +218,7 @@ function showError(message) {
 }
 
 function goTo(index) {
+  clearFieldError();
   current = index;
   steps.forEach((step, position) => { step.hidden = position !== current; });
   back.hidden = current === 0;
@@ -185,12 +248,11 @@ channels.forEach(input => input.addEventListener('change', () => {
 }));
 back.addEventListener('click', () => { if (!sending) goTo(current - 1); });
 
-function submitMarketing(data) {
+function submitMarketing(payloadData, requestId) {
   if (location.protocol === 'file:') {
     return Promise.reject(new Error('Abra a página publicada para enviar suas respostas ao painel.'));
   }
   return new Promise((resolve, reject) => {
-    const requestId = crypto.randomUUID();
     const frame = document.createElement('iframe');
     frame.name = 'marketing-' + requestId;
     frame.title = 'Confirmação de envio';
@@ -203,7 +265,7 @@ function submitMarketing(data) {
     const payload = document.createElement('input');
     payload.type = 'hidden';
     payload.name = 'marketingPayload';
-    payload.value = JSON.stringify({ requestId, data });
+    payload.value = JSON.stringify({ requestId, data: payloadData });
     submission.append(payload);
     document.body.append(frame, submission);
 
@@ -217,11 +279,13 @@ function submitMarketing(data) {
       if (event.origin !== location.origin || event.source !== frame.contentWindow || event.data?.requestId !== requestId) return;
       finish();
       if (event.data.saved) resolve();
-      else reject(new Error(event.data.error || 'O servidor não confirmou o cadastro.'));
+      else reject(Object.assign(new Error(event.data.error || 'O servidor não confirmou o cadastro.'), {
+        field: event.data.field
+      }));
     };
     const timer = setTimeout(() => {
       finish();
-      reject(new Error('Não recebemos a confirmação. Confira se o cadastro chegou antes de reenviar.'));
+      reject(new Error('Não recebemos a confirmação. Suas respostas continuam aqui.'));
     }, 35_000);
     window.addEventListener('message', receive);
     submission.submit();
@@ -232,17 +296,24 @@ form.addEventListener('submit', async event => {
   event.preventDefault();
   if (sending) return;
   showError('');
+  clearFieldError();
   for (const control of steps[current].querySelectorAll('input, select, textarea')) {
-    if (!control.reportValidity()) return;
+    if (!control.checkValidity()) {
+      showFieldError(control, control.validationMessage);
+      return;
+    }
   }
   if (current === 2 && !objectives.some(input => input.checked)) {
-    showError('Escolha pelo menos um motivo.');
-    objectives[0].focus();
+    showFieldError(objectives[0], 'Escolha pelo menos um motivo.');
     return;
   }
   if (current === 3 && !channels.some(input => input.checked)) {
-    showError('Escolha um canal ou marque “Ainda não divulgo”.');
-    channels[0].focus();
+    showFieldError(channels[0], 'Escolha um canal ou marque “Ainda não divulgo”.');
+    return;
+  }
+  if (current === 3 && form.elements.profile.value.trim() &&
+      !normalizeProfile(form.elements.profile.value.trim())) {
+    showFieldError(form.elements.profile, 'Informe um endereço válido, como www.exemplo.com.');
     return;
   }
   if (current < steps.length - 1) {
@@ -252,25 +323,42 @@ form.addEventListener('submit', async event => {
 
   const fields = new FormData(form);
   const data = Object.fromEntries(fields);
+  data.phone = normalizePhone(data.phone.trim());
+  if (!data.phone) {
+    showFieldError(form.elements.phone, 'Informe um WhatsApp brasileiro válido com DDD.');
+    return;
+  }
+  data.profile = data.profile.trim() ? normalizeProfile(data.profile.trim()) : '';
   data.objectives = fields.getAll('objective');
   data.channels = fields.getAll('channel');
   data.consent = form.elements.consent.checked;
   sending = true;
   next.disabled = back.disabled = true;
   next.textContent = 'Enviando…';
+  status.hidden = false;
+  status.textContent = 'Enviando suas respostas…';
+  let retry = false;
   try {
-    await submitMarketing(data);
+    const snapshot = JSON.stringify(data);
+    if (submission?.snapshot !== snapshot) submission = { snapshot, id: crypto.randomUUID() };
+    await submitMarketing(data, submission.id);
     form.reset();
     form.hidden = true;
     const success = document.querySelector('#success');
     success.hidden = false;
     success.querySelector('h2').focus();
   } catch (reason) {
-    showError(reason instanceof TypeError ? 'Não conseguimos conectar ao servidor. Suas respostas continuam no formulário. Tente novamente.' : reason.message);
+    const control = Array.from(form.elements).find(element => element.name === reason.field && !element.disabled);
+    if (control) showFieldError(control, reason.message);
+    else {
+      retry = true;
+      showError(reason.message || 'O envio falhou. Suas respostas continuam aqui.');
+    }
   } finally {
     sending = false;
     next.disabled = back.disabled = false;
-    next.textContent = 'Enviar respostas';
+    next.textContent = current < steps.length - 1 ? 'Continuar' : retry ? 'Tentar novamente' : 'Enviar respostas';
+    status.hidden = true;
   }
 });
 </script>
