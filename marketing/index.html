@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Conte à Synlogic o que sua marca quer alcançar e receba um contato pelo WhatsApp.">
+<meta name="theme-color" content="#0b1420">
+<title>Marketing para sua marca | Synlogic</title>
+<link rel="stylesheet" href="/marketing/style.css">
+<script defer src="/marketing/form.js"></script>
+</head>
+<body>
+<main class="page">
+  <section class="intro" aria-labelledby="title">
+    <p class="brand">Synlogic<span>Marketing</span></p>
+    <h1 id="title">Onde você quer que sua marca apareça mais?</h1>
+    <p>Conte o que sua empresa faz, quem quer alcançar e o que deseja melhorar na divulgação. A Synlogic vai usar suas respostas para entender o seu momento e entrar em contato.</p>
+  </section>
+  <section class="card" aria-label="Formulário de Marketing">
+    <form id="marketing-form" novalidate>
+      <div class="progress" aria-hidden="true"><span id="progress-bar"></span></div>
+      <p id="progress-label" class="step-label" aria-live="polite">Etapa 1 de 5</p>
+      <section class="step">
+        <h2 tabindex="-1">Sobre sua empresa</h2>
+        <label for="company">Nome da empresa</label>
+        <input id="company" name="company" autocomplete="organization" maxlength="90" minlength="2" required>
+        <label for="segment">Em que mercado ela atua?</label>
+        <select id="segment" name="segment" required>
+          <option value="">Selecione o segmento</option>
+          <option>Comércio</option><option>Serviços</option><option>Saúde</option><option>Alimentação</option>
+          <option>Salão de beleza / Estética</option><option>Barbearia</option><option>Clínica / Consultório</option>
+          <option>Educação</option><option>Tecnologia</option><option>Outro</option>
+        </select>
+        <div id="other-field" hidden><label for="otherSegment">Qual é o segmento?</label><input id="otherSegment" name="otherSegment" maxlength="55" minlength="2"></div>
+      </section>
+      <section class="step" hidden>
+        <h2 tabindex="-1">Quem você quer alcançar?</h2>
+        <label for="audience">Descreva o público da sua empresa</label>
+        <textarea id="audience" name="audience" maxlength="95" minlength="2" rows="3" placeholder="Ex.: donos de pequenos negócios na minha cidade" required></textarea>
+      </section>
+      <section class="step" hidden>
+        <h2 tabindex="-1">O que fez você procurar ajuda agora?</h2>
+        <fieldset id="objectives" aria-describedby="objective-help">
+          <legend id="objective-help">Escolha até duas opções.</legend>
+          <label class="choice"><input type="checkbox" name="objective" value="Ganhar visibilidade"> Ganhar visibilidade</label>
+          <label class="choice"><input type="checkbox" name="objective" value="Atrair mais clientes"> Atrair mais clientes</label>
+          <label class="choice"><input type="checkbox" name="objective" value="Lançar um produto ou serviço"> Lançar um produto ou serviço</label>
+          <label class="choice"><input type="checkbox" name="objective" value="Melhorar o posicionamento"> Melhorar o posicionamento</label>
+          <label class="choice"><input type="checkbox" name="objective" value="Organizar o conteúdo"> Organizar o conteúdo</label>
+        </fieldset>
+      </section>
+      <section class="step" hidden>
+        <h2 tabindex="-1">Onde sua marca aparece hoje?</h2>
+        <fieldset id="channels"><legend>Marque os canais que você usa para divulgação.</legend>
+          <label class="choice"><input type="checkbox" name="channel" value="Instagram"> Instagram</label>
+          <label class="choice"><input type="checkbox" name="channel" value="Site"> Site</label>
+          <label class="choice"><input type="checkbox" name="channel" value="Google"> Google</label>
+          <label class="choice"><input type="checkbox" name="channel" value="WhatsApp"> WhatsApp</label>
+          <label class="choice"><input type="checkbox" name="channel" value="Indicação"> Indicação</label>
+          <label class="choice"><input type="checkbox" name="channel" value="Ainda não divulgo"> Ainda não divulgo</label>
+        </fieldset>
+        <label for="profile">Link do perfil ou do site <span class="optional">opcional</span></label>
+        <input id="profile" name="profile" type="url" inputmode="url" maxlength="120" placeholder="https://">
+        <label for="result">O que seria um bom resultado? <span class="optional">opcional</span></label>
+        <textarea id="result" name="result" rows="2" maxlength="125" placeholder="Ex.: receber mais pedidos de orçamento pelo Instagram"></textarea>
+      </section>
+      <section class="step" hidden>
+        <h2 tabindex="-1">Como podemos falar com você?</h2>
+        <label for="name">Seu nome</label>
+        <input id="name" name="name" autocomplete="name" minlength="2" maxlength="70" required>
+        <label for="phone">WhatsApp com DDD</label>
+        <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="19" placeholder="(11) 98765-4321" required>
+        <label class="choice consent"><input id="consent" name="consent" type="checkbox" required> <span>Autorizo a Synlogic a armazenar as informações deste formulário e entrar em contato pelo WhatsApp sobre serviços de marketing.</span></label>
+        <a class="privacy" href="https://synlogic-experimente-nossas-ias.vercel.app/privacidade" target="_blank" rel="noopener noreferrer">Política de Privacidade</a>
+      </section>
+      <p id="form-error" class="error" role="alert" hidden></p>
+      <div class="actions"><button type="button" class="back" id="back" hidden>Voltar</button><button id="next" type="submit">Continuar</button></div>
+    </form>
+    <section id="success" class="success" hidden>
+      <h2 tabindex="-1">Recebemos suas respostas.</h2>
+      <p>A equipe da Synlogic vai analisar o que você contou e entrar em contato pelo WhatsApp informado para conversar sobre os próximos passos.</p>
+    </section>
+  </section>
+</main>
+</body>
+</html>
